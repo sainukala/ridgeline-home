@@ -8,7 +8,17 @@ import java.util.Set;
 
 /** Which app goes where. Plain Java, so it can be tested without a TV. */
 final class Order {
+    /** Scenery numbers follow Scenery.NAMES. Auto picks one by the time of day. */
+    static final int AUTO = -1, DUSK = 0, NIGHT = 1, DAWN = 2, FOREST = 3;
+    /** As listed in the control panel. */
+    static final int[] SCENERY = {AUTO, DAWN, DUSK, NIGHT, FOREST};
+
     private Order() {}
+
+    /** Dawn from 5 AM, dusk from 4 PM, night from 7 PM. */
+    static int sceneryAt(int hour) {
+        return hour < 5 || hour >= 19 ? NIGHT : hour < 16 ? DAWN : DUSK;
+    }
 
     /**
      * Saved apps keep their place, then well-known ones, then the rest as given.

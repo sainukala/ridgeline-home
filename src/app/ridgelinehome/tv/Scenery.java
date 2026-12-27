@@ -74,6 +74,19 @@ final class Scenery {
         return fast != null ? fast : out;
     }
 
+    /** Several sceneries side by side in one small picture. */
+    static Bitmap strips(int w, int h, int... which) {
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        for (int i = 0; i < which.length; i++) {
+            c.save();
+            c.clipRect(w * i / which.length, 0, w * (i + 1) / which.length, h);
+            c.drawBitmap(draw(which[i], w, h).copy(Bitmap.Config.ARGB_8888, false), 0, 0, null);
+            c.restore();
+        }
+        return out;
+    }
+
     private static float mix(int a, int b, float f) {
         return (a & 255) + ((b & 255) - (a & 255)) * f;
     }

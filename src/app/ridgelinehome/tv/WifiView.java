@@ -5,7 +5,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.View;
 
-/** Wi-Fi strength as a ring, a fan and four dots: green is good, yellow medium, red weak, grey not connected. */
+/** Wi-Fi strength as a ring, a fan and four dots: green is good, yellow medium, red weak, grey not connected.
+ *  On a cable: two arrows with dots between them, green, or yellow while the cable gives no internet. */
 final class WifiView extends View {
     private static final int GREEN = 0xFF4CD15A, YELLOW = 0xFFF7CE3E, RED = 0xFFF0383F;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -37,6 +38,7 @@ final class WifiView extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(isSelected() ? 0xFFFFFFFF : 0xB3101628);
         c.drawCircle(50 * u, 50 * u, 50 * u, p);
+        if (level >= Signal.WIRED) { wired(c, level == Signal.WIRED ? GREEN : YELLOW, u); return; }
         for (int i = 0; i < 4; i++) {
             double a = Math.toRadians(new int[]{127, 102, 78, 53}[i]);
             p.setColor(i < steps ? on : off);
@@ -60,6 +62,17 @@ final class WifiView extends View {
             p.setColor(isSelected() ? 0xFF1A2033 : 0xFFFFFFFF);
             c.drawLine(34 * u, 34 * u, 66 * u, 66 * u, p);
         }
+    }
+
+    private void wired(Canvas c, int color, float u) {
+        p.setColor(color);
+        for (int x = 39; x <= 61; x += 11) c.drawCircle(x * u, 50 * u, 4 * u, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(8 * u);
+        for (int side = -1; side <= 1; side += 2)
+            c.drawLines(new float[]{(50 + side * 18) * u, 32 * u, (50 + side * 34) * u, 50 * u,
+                    (50 + side * 34) * u, 50 * u, (50 + side * 18) * u, 68 * u}, p);
     }
 
     private void arc(Canvas c, float x, float y, float r, float from, float sweep, int color, float u) {
