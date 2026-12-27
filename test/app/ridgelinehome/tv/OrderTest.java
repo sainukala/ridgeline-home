@@ -28,6 +28,8 @@ public final class OrderTest {
         List<String> m = new ArrayList<>(l("a", "b", "c"));
         Order.move(m, 0, 2);
         eq(l("b", "c", "a"), m, "move");
+        int[][] levels = {{-33, 4}, {-55, 4}, {-56, 3}, {-65, 3}, {-66, 2}, {-72, 2}, {-73, 1}, {-80, 1}, {-81, 0}, {Integer.MIN_VALUE, Signal.UNKNOWN}};
+        for (int[] x : levels) eq(x[1], Signal.level(x[0]), "Wi-Fi at " + x[0]);
         System.out.println("OrderTest: ok");
     }
 }

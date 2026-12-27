@@ -51,9 +51,13 @@ final class Panel extends LinearLayout {
 
     void close() { setVisibility(GONE); }
 
-    void step(int by) {
-        at = Math.max(0, Math.min(items.size() - 1, at + by));
+    /** False at either end of the list. */
+    boolean step(int by) {
+        int to = Math.max(0, Math.min(items.size() - 1, at + by));
+        if (to == at) return false;
+        at = to;
         mark();
+        return true;
     }
 
     void choose() { items.get(at).action.run(); }

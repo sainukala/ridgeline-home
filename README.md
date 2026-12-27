@@ -6,7 +6,7 @@ A calm home screen for Android TV and Google TV. Scenery, your apps, and nothing
 ![All apps view](docs/all-apps.png)
 
 - **No ads, shows or recommendations.** There is no code that could show them.
-- **No data collection.** The app asks for no Android permissions, not even internet access, so Android won't let it open a network connection. The build fails if a permission is ever added.
+- **No data collection.** The app has no internet permission, so Android won't let it open a network connection. Its only permission lets it see whether Wi-Fi is connected and how strong it is. The build fails if any other is ever added.
 - **Smooth.** Shadows and rounded corners are drawn once and reused, not worked out for every frame.
 - **Small.** Under 50 KB, plain Java, no third-party libraries.
 
@@ -16,9 +16,10 @@ A calm home screen for Android TV and Google TV. Scenery, your apps, and nothing
 |---|---|
 | Left, Right, OK | Choose and open an app |
 | Down | Show all apps |
+| Up | Wi-Fi strength beside the clock; OK opens the TV's Wi-Fi settings |
 | Back or Home | Return to the resting view |
 | Hold OK on an app | Move it, hide it, see its app info, or open Home settings |
-| Menu, if your remote has it | Home settings: scenery and hidden apps |
+| Menu, if your remote has it | Home settings: scenery, click sounds and hidden apps |
 
 ## Build
 
@@ -27,6 +28,8 @@ You need a JDK (17 or newer) and the Android SDK with a platform and build tools
     ./build.sh
 
 This runs the tests and writes `build/ridgeline-home.apk`, signed with a throwaway key. To sign with your own key, set `RH_KEYSTORE` (alias `ridgelinehome`) and `RH_PASS_FILE`. Android only installs an update signed with the same key as the installed version.
+
+The click sounds are made by `tools/make_sounds.py`. To build with your own, set `RH_SOUNDS` to a folder holding `click.wav` and `tick.wav`.
 
 ## Install
 
@@ -42,7 +45,7 @@ Turn debugging off when you are done if you don't need it.
 
 ## What it stores
 
-Your app order, hidden apps and scenery choice, in the app's private storage on the TV. Uninstalling removes them. See [PRIVACY.md](PRIVACY.md).
+Your app order, hidden apps, scenery and sound choice, in the app's private storage on the TV. Uninstalling removes them. See [PRIVACY.md](PRIVACY.md).
 
 ## Tested on
 

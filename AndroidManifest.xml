@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ridgeline Home asks for no permissions. Without android.permission.INTERNET, Android does not let
-     it open a network connection. build.sh fails if a permission is ever added. -->
+<!-- Ridgeline Home asks for one permission: to see whether Wi-Fi is connected and how strong it is.
+     Without android.permission.INTERNET, Android does not let it open a network connection.
+     build.sh fails if any other permission is ever added. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.ridgelinehome.tv">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

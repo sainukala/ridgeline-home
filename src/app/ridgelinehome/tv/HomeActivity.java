@@ -10,7 +10,12 @@ import android.content.pm.LauncherApps;
 import android.graphics.Bitmap;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,6 +30,7 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -59,17 +65,27 @@ public final class HomeActivity extends Activity {
     private Tile.Art art;
     private FrameLayout grid;
     private ImageView bright, dim;
-    private TextView clock, name, hint;
+    private TextView clock, name, hint, wifiText;
+    private WifiView wifi;
     private Panel panel;
+    private Sounds sounds;
 
     private Map<String, App> apps = new LinkedHashMap<>();
     private List<String> order = new ArrayList<>();
     private final Map<String, Tile> tiles = new LinkedHashMap<>();
     private int index;
-    private boolean open, moving, okDown;
+    private boolean open, moving, okDown, onWifi;
 
     private final BroadcastReceiver ticks = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { showTime(); }
+    };
+    private final ConnectivityManager.NetworkCallback network = new ConnectivityManager.NetworkCallback() {
+        private Network now;
+        @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) {
+            now = n;
+            showWifi(Signal.level(Build.VERSION.SDK_INT >= 29 ? c.getSignalStrength() : Integer.MIN_VALUE));
+        }
+        @Override public void onLost(Network n) { if (n.equals(now)) showWifi(Signal.NONE); }
     };
     private final LauncherApps.Callback changes = new LauncherApps.Callback() {
         @Override public void onPackageRemoved(String p, UserHandle u) { later(); }
@@ -85,6 +101,7 @@ public final class HomeActivity extends Activity {
         saved = getSharedPreferences("home", MODE_PRIVATE);
         s = getResources().getDisplayMetrics().widthPixels / 1920f;
         art = new Tile.Art(s);
+        sounds = new Sounds(this, saved.getBoolean("sounds", true));
 
         FrameLayout root = new FrameLayout(this);
         root.setClipChildren(false);
@@ -100,9 +117,20 @@ public final class HomeActivity extends Activity {
         name.setTranslationZ(3);
         grid.addView(name, new FrameLayout.LayoutParams(px(400), -2));
         clock = text(34, Gravity.END);
-        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        at.setMargins(0, px(52), px(80), 0);
-        root.addView(clock, at);
+        wifiText = text(28, Gravity.END);
+        wifiText.setVisibility(View.INVISIBLE);
+        wifi = new WifiView(this);
+        LinearLayout corner = new LinearLayout(this);
+        corner.setGravity(Gravity.CENTER_VERTICAL);
+        corner.setClipChildren(false);
+        corner.addView(wifiText);
+        LinearLayout.LayoutParams icon = new LinearLayout.LayoutParams(px(76), px(76));
+        icon.setMargins(px(24), 0, px(24), 0);
+        corner.addView(wifi, icon);
+        corner.addView(clock);
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, px(100), Gravity.TOP | Gravity.END);
+        at.setMargins(0, px(24), px(80), 0);
+        root.addView(corner, at);
         hint = text(28, Gravity.CENTER_HORIZONTAL);
         hint.setVisibility(View.INVISIBLE);
         FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -120,6 +148,7 @@ public final class HomeActivity extends Activity {
     @Override protected void onDestroy() {
         getSystemService(LauncherApps.class).unregisterCallback(changes);
         work.shutdown();
+        sounds.release();
         super.onDestroy();
     }
 
@@ -130,9 +159,13 @@ public final class HomeActivity extends Activity {
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(ticks, f); // these can only be sent by the system
         showTime();
+        showWifi(Signal.NONE); // until Android answers, which it does at once
+        getSystemService(ConnectivityManager.class).registerNetworkCallback(
+                new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), network, ui);
     }
 
     @Override protected void onStop() {
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(network);
         unregisterReceiver(ticks);
         okDown = false;
         super.onStop();
@@ -192,6 +225,7 @@ public final class HomeActivity extends Activity {
     private void select(int to, boolean opened) {
         index = to;
         open = opened;
+        onWifi = false;
         settle(true);
     }
 
@@ -204,10 +238,14 @@ public final class HomeActivity extends Activity {
             int row = i / COLUMNS;
             float alpha = row == 0 && !open || open && row >= first ? 1 : 0;
             if (t.getAlpha() != alpha) t.animate().alpha(alpha).setDuration(time).setInterpolator(EASE);
-            boolean on = i == index;
+            boolean on = i == index && !onWifi;
             if (on != t.isSelected()) { t.setSelected(on); t.lift(on); }
             if (on) t.requestFocus();
         }
+        if (onWifi != wifi.isSelected()) wifi.setSelected(onWifi);
+        if (onWifi) wifi.requestFocus();
+        wifiText.setVisibility(onWifi ? View.VISIBLE : View.INVISIBLE);
+        name.setVisibility(onWifi ? View.INVISIBLE : View.VISIBLE);
         showDim(open, time);
         App a = apps.get(selected());
         name.setText(a == null ? "" : a.label);
@@ -236,6 +274,13 @@ public final class HomeActivity extends Activity {
 
     private void showTime() { clock.setText(DateFormat.getTimeFormat(this).format(new Date())); }
 
+    private void showWifi(int level) {
+        int[] says = {R.string.wifi_weak, R.string.wifi_medium, R.string.wifi_good, R.string.wifi_good, R.string.wifi_strong, R.string.wifi_on};
+        wifi.show(level);
+        wifiText.setText(level == Signal.NONE ? R.string.wifi_none : says[level]);
+        wifi.setContentDescription(wifiText.getText());
+    }
+
     // ---- remote ----
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
@@ -250,18 +295,20 @@ public final class HomeActivity extends Activity {
         if (ok) {
             // OK acts when let go, so that holding it can mean something else.
             if (down && e.getRepeatCount() == 0) okDown = true;
-            else if (down && okDown && !panel.isOpen() && !moving) { okDown = false; appMenu(); }
+            else if (down && okDown && !panel.isOpen() && !moving && !onWifi) { okDown = false; sounds.click(); appMenu(); }
             else if (!down && okDown) {
                 okDown = false;
+                sounds.click();
                 if (panel.isOpen()) panel.choose();
                 else if (moving) stopMoving();
+                else if (onWifi) start(new Intent(Settings.ACTION_WIFI_SETTINGS));
                 else launch();
             }
             return true;
         }
         if (!down) return true;
         if (panel.isOpen()) {
-            if (back || menu) panel.close(); else if (dy != 0) panel.step(dy);
+            if (back || menu) panel.close(); else if (dy != 0 && panel.step(dy)) sounds.tick();
             return true;
         }
         if (moving) {
@@ -269,14 +316,25 @@ public final class HomeActivity extends Activity {
             return true;
         }
         if (menu) homeMenu();
-        else if (back) { if (open) select(index % COLUMNS, false); }
-        else if (dy > 0 && !open) { if (order.size() > COLUMNS) select(Order.step(index, order.size(), COLUMNS, 0, 1), true); }
-        else if (dy < 0 && open && index < COLUMNS) select(index, false);
+        else if (onWifi) { if (back || dy > 0 || dx < 0) go(index, open); }
+        else if (back) { if (open) go(index % COLUMNS, false); }
+        else if (dy > 0 && !open) { if (order.size() > COLUMNS) go(Order.step(index, order.size(), COLUMNS, 0, 1), true); }
+        else if (dy < 0 && open && index < COLUMNS) go(index, false);
+        else if (dy < 0 && !open) {
+            sounds.tick();
+            onWifi = true;
+            settle(true);
+        }
         else {
             int to = Order.step(index, order.size(), COLUMNS, dx, dy);
-            if (to != index) select(to, open);
+            if (to != index) go(to, open);
         }
         return true;
+    }
+
+    private void go(int to, boolean opened) {
+        sounds.tick();
+        select(to, opened);
     }
 
     private void launch() {
@@ -293,6 +351,7 @@ public final class HomeActivity extends Activity {
     private void carry(int dx, int dy) {
         int to = Order.step(index, order.size(), COLUMNS, dx, dy);
         if (to == index) return;
+        sounds.tick();
         Order.move(order, index, to);
         for (int i = Math.min(index, to); i <= Math.max(index, to); i++) place(i, true);
         select(to, open || to >= COLUMNS);
@@ -333,7 +392,9 @@ public final class HomeActivity extends Activity {
                 new Panel.Item(getString(R.string.close), panel::close)));
     }
 
-    private void homeMenu() {
+    private void homeMenu() { homeMenu(0); }
+
+    private void homeMenu(int at) {
         int now = saved.getInt("scenery", 0) % Scenery.NAMES.length;
         List<String> gone = new ArrayList<>();
         for (String p : hidden()) if (apps.containsKey(p)) gone.add(p);
@@ -343,10 +404,17 @@ public final class HomeActivity extends Activity {
             showScenery();
             homeMenu();
         }));
+        items.add(new Panel.Item(getString(sounds.on ? R.string.sounds_on : R.string.sounds_off), () -> {
+            sounds.on = !sounds.on;
+            saved.edit().putBoolean("sounds", sounds.on).apply();
+            sounds.click();
+            homeMenu(1);
+        }));
         if (!gone.isEmpty()) items.add(new Panel.Item(getString(R.string.hidden_apps, gone.size()), () -> hiddenMenu(gone)));
         items.add(new Panel.Item(getString(R.string.tv_settings), () -> { panel.close(); start(new Intent(Settings.ACTION_SETTINGS)); }));
         items.add(new Panel.Item(getString(R.string.close), panel::close));
         panel.open(getString(R.string.home_settings), items);
+        panel.step(at);
     }
 
     private void hiddenMenu(List<String> gone) {

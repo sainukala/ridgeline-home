@@ -6,9 +6,17 @@
     <string name="app_info">App info</string>
     <string name="home_settings">Home settings</string>
     <string name="scenery">Scenery: %1$s</string>
+    <string name="sounds_on">Click sounds: On</string>
+    <string name="sounds_off">Click sounds: Off</string>
     <string name="hidden_apps">Hidden apps (%1$d)</string>
     <string name="show_again">Choose an app to show it again</string>
     <string name="tv_settings">TV settings</string>
+    <string name="wifi_strong">Wi-Fi: strong</string>
+    <string name="wifi_good">Wi-Fi: good</string>
+    <string name="wifi_medium">Wi-Fi: medium</string>
+    <string name="wifi_weak">Wi-Fi: weak</string>
+    <string name="wifi_on">Wi-Fi: connected</string>
+    <string name="wifi_none">Wi-Fi: not connected</string>
     <string name="close">Close</string>
     <string name="move_hint">Arrows move %1$s. Press OK when done.</string>
     <string name="cannot_open">%1$s could not be opened</string>
